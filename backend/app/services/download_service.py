@@ -355,6 +355,7 @@ def _run_download(job_id: str) -> None:
                     "UPDATE library SET video_path=?, download_status='done',"
                     " title=COALESCE(title, ?), updated_at=? WHERE id=?",
                     (str(final), title, time.time(), library_id))
+                _maybe_auto_dub(library_id)
         except DownloadError as e:
             if str(e) == "canceled":
                 return  # state already set
@@ -362,6 +363,32 @@ def _run_download(job_id: str) -> None:
         except Exception as e:  # noqa: BLE001 — surface any failure honestly
             msg = str(e) or type(e).__name__
             _job_update(job_id, state="error", error=msg, message=msg)
+
+
+def _maybe_auto_dub(library_id: str) -> None:
+    """Honor the auto_dubbing toggle: run the pipeline after a download.
+
+    Guarded against re-entry — a dubbing job already active for this
+    library (including the pipeline's own internal download) skips this.
+    """
+    from ..config import load_settings
+    settings = load_settings()
+    if not settings.get("auto_dubbing"):
+        return
+    active = one(
+        "SELECT id FROM jobs WHERE library_id=? AND type='dubbing'"
+        " AND state IN ('queued','running') LIMIT 1", (library_id,))
+    if active:
+        return
+    lib = one("SELECT target_language FROM library WHERE id=?",
+              (library_id,))
+    target = ((lib["target_language"] if lib else None)
+              or settings.get("default_target_language", "es"))
+    from . import dubbing_service
+    try:
+        dubbing_service.start_dubbing(library_id, target)
+    except Exception:  # noqa: BLE001 — auto-trigger must never break download
+        pass
 
 
 def _looks_direct(url: str) -> bool:

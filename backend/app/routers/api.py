@@ -221,6 +221,12 @@ def _attach_media_urls(d: dict, files: list[dict]) -> None:
         f["kind"]: _media_url(f["path"])
         for f in files if f["kind"] in ("original_audio", "dubbed_audio")
     }
+    # session-only dubbed track (save_dubbed_audio off): playable this
+    # session from work/ but never listed as a library asset
+    if "dubbed_audio" not in d["audio_urls"]:
+        session_track = MEDIA_DIR / d["id"] / "work" / "dubbed_audio.mp3"
+        if session_track.exists():
+            d["audio_urls"]["dubbed_audio"] = _media_url(str(session_track))
     d["subtitle_urls"] = {
         f["kind"]: _media_url(f["path"])
         for f in files if f["kind"] in ("subtitle_src", "subtitle_dst")

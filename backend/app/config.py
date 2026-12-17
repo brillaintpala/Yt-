@@ -75,8 +75,10 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "translated_captions": True,
     "dual_captions": False,
     # downloads / playback
-    "auto_download": False,
+    "auto_download": True,
     "auto_play_after_download": True,
+    # target language used when auto_dubbing kicks in after a download
+    "default_target_language": "es",
     "save_transcript": True,
     "save_dubbed_audio": True,
     "save_translated_subtitles": True,

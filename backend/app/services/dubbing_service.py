@@ -180,11 +180,17 @@ def run_pipeline(library_id: str, source_lang: str | None, target_lang: str,
                   (library_id,))
         video_path = row["path"] if row else None
     if not video_path or not Path(video_path).exists():
-        # no local file yet — download it first (progress → same job)
+        # no local file yet — fetch it first (progress → same job),
+        # but only when the auto_download toggle allows it
         source_url = lib["source_url"]
         if not source_url:
             raise DubbingError(
                 "Video file missing and no source URL — download the video first")
+        if not settings.get("auto_download", True):
+            raise DubbingError(
+                "Video not downloaded yet and Auto download is off — "
+                "enable it in Settings → Downloads & playback, or download "
+                "the video first from the Downloads page.")
         stage(0, 0.0, "Downloading video…")
         downloaded = _download_for_pipeline(library_id, source_url,
                                             lambda f, m: stage(0, f * 0.5,
@@ -323,7 +329,10 @@ def run_pipeline(library_id: str, source_lang: str | None, target_lang: str,
                                                f"Placed {i}/{n}"))
     # ---------------------------------------------------------------- stage 4
     stage(4, 0.0, "Mixing tracks…")
-    dubbed_full = out_dir / "dubbed_audio.mp3"
+    # save_dubbed_audio: persist the track as a library asset (out_dir,
+    # registered in files) or keep it session-only in work/.
+    keep_dubbed = bool(settings.get("save_dubbed_audio", True))
+    dubbed_full = (out_dir if keep_dubbed else work) / "dubbed_audio.mp3"
     if dubbed_timeline is not None and settings.get("dubbed_audio"):
         if settings.get("background_preservation") and settings.get("original_audio"):
             # keep BGM/SFX: duck original under dubbed speech
@@ -350,11 +359,36 @@ def run_pipeline(library_id: str, source_lang: str | None, target_lang: str,
             dubbed_full = mixed_wav
         # Also keep the pure speech-only track
         import shutil as _sh
-        _sh.copyfile(dubbed_timeline, out_dir / "dubbed_speech.wav")
+        _sh.copyfile(dubbed_timeline,
+                     (out_dir if keep_dubbed else work) / "dubbed_speech.wav")
     stage(4, 1.0, "Tracks mixed")
 
     # ---------------------------------------------------------------- stage 5
     stage(5, 0.0, "Writing subtitles…")
+    # Auto subtitle sync: retime translated cues to the actual synthesized
+    # speech (clip durations) instead of the source segment boundaries.
+    if (settings.get("auto_subtitle_sync")
+            and settings.get("ai_voice_generation")
+            and settings.get("dubbed_audio")):
+        clips_dir = work / "clips"
+        if clips_dir.is_dir():
+            for i, seg in enumerate(segments_dst):
+                clip = clips_dir / f"seg_{i:04d}.wav"
+                if not clip.exists():
+                    continue
+                try:
+                    clip_dur = audio_service.wav_duration(clip)
+                except audio_service.AudioError:
+                    continue
+                new_end = seg["start"] + max(clip_dur, 0.25)
+                # never overlap the next cue
+                if i + 1 < len(segments_dst):
+                    new_end = min(new_end, segments_dst[i + 1]["start"] - 0.05)
+                seg["end"] = round(min(new_end, duration), 3)
+            # persist the retimed cues so the side-by-side transcript view
+            # matches the exported SRT/VTT
+            save_transcript(library_id, "translated", segments_dst)
+            stage(5, 0.3, "Subtitle timing synced to speech")
     offset = int(settings.get("subtitle_timing_offset_ms", 0))
     results: dict[str, Any] = {"library_id": library_id,
                                "source_language": detected_lang,
@@ -383,7 +417,13 @@ def run_pipeline(library_id: str, source_lang: str | None, target_lang: str,
                  path.stat().st_size, time.time()))
 
     add_file("original_audio", out_dir / "original_audio.mp3")
-    add_file("dubbed_audio", out_dir / "dubbed_audio.mp3")
+    if keep_dubbed:
+        # session-only tracks (save_dubbed_audio off) live in work/ and are
+        # never registered as library assets
+        add_file("dubbed_audio", out_dir / "dubbed_audio.mp3")
+    else:
+        execute("DELETE FROM files WHERE library_id=? AND kind='dubbed_audio'",
+                (library_id,))
     add_file("subtitle_src", out_dir / "transcript_original.srt")
     add_file("subtitle_dst", out_dir / "transcript_translated.srt")
 

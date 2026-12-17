@@ -303,6 +303,29 @@ export default function SettingsPage() {
               </span>
             </label>
           ))}
+          {g === 'Dubbing' && (
+            <div className="field" style={{ marginTop: 12, marginBottom: 0 }}>
+              <label>
+                Default target language — used when Auto dubbing starts a
+                pipeline without an explicit choice
+              </label>
+              <select
+                value={String(settings.default_target_language || 'es')}
+                onChange={(e) =>
+                  void update({ default_target_language: e.target.value })}
+                style={{ maxWidth: 320 }}
+              >
+                {[
+                  ['es', 'Spanish'], ['en', 'English'], ['fr', 'French'],
+                  ['de', 'German'], ['it', 'Italian'], ['pt', 'Portuguese'],
+                  ['ru', 'Russian'], ['zh', 'Chinese'], ['ja', 'Japanese'],
+                  ['hi', 'Hindi'], ['ar', 'Arabic'], ['tr', 'Turkish'],
+                ].map(([c, n]) => (
+                  <option key={c} value={c}>{n}</option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       ))}
 

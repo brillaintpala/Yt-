@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Home from './pages/Home';
 import Dub from './pages/Dub';
 import Downloads from './pages/Downloads';
@@ -38,9 +38,29 @@ function parseHash(): { page: Page; params: Record<string, string> } {
 
 export default function App() {
   const [{ page, params }, setRoute] = useState(parseHash);
-  const { ready } = useSettings();
-  const { running } = useJobs();
+  const { ready, settings } = useSettings();
+  const { running, map } = useJobs();
   const toasts = useToasts();
+  const seenDone = useRef<Set<string>>(new Set());
+
+  // auto_play_after_download: open the player when a download finishes
+  // during this session (jobs completed before startup are ignored via
+  // the session-start timestamp, so no race with async job/settings load)
+  const sessionStart = useRef(Date.now() / 1000 - 5);
+  useEffect(() => {
+    if (!settings?.auto_play_after_download) return;
+    for (const j of Object.values(map)) {
+      if (j.type !== 'download' || j.state !== 'done') continue;
+      if (seenDone.current.has(j.id)) continue;
+      seenDone.current.add(j.id);
+      const finishedAt = j.updated_at ?? j.created_at ?? 0;
+      if (finishedAt >= sessionStart.current && j.library_id && page !== 'dub') {
+        navigate('dub', { id: j.library_id });
+        break; // one navigation per sweep
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, settings?.auto_play_after_download]);
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash());

@@ -21,6 +21,7 @@ export interface Settings {
   save_dubbed_audio: boolean;
   save_translated_subtitles: boolean;
   processing_mode: 'online' | 'offline' | 'hybrid';
+  default_target_language: string;
   offline_processing: boolean;
   transcription_provider: string;
   translation_provider: string;
@@ -82,6 +83,8 @@ export interface Job {
   downloaded_bytes: number;
   error: string | null;
   payload: Record<string, unknown>;
+  created_at?: number;
+  updated_at?: number;
 }
 
 export interface LibraryFile {
