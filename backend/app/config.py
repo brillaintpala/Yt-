@@ -30,6 +30,7 @@ for _d in (DATA_DIR, MEDIA_DIR, MODELS_DIR, CACHE_DIR, TMP_DIR):
 # ---------------------------------------------------------------------------
 # Network
 # ---------------------------------------------------------------------------
+APP_VERSION = "1.0.0"
 HOST = os.environ.get("YTDUB_HOST", "0.0.0.0")
 PORT = int(os.environ.get("YTDUB_PORT", "8765"))
 

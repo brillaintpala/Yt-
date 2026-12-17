@@ -11,8 +11,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from ..config import (MEDIA_DIR, load_settings, nvidia_key_masked,
-                      save_settings, set_nvidia_api_key)
+from ..config import (APP_VERSION, MEDIA_DIR, load_settings,
+                      nvidia_key_masked, save_settings, set_nvidia_api_key)
 from ..db import execute, one, query
 from ..services import (audio_service, download_service, dubbing_service,
                         offline_model_manager, subtitle_service,
@@ -494,6 +494,7 @@ def job_detail(job_id: str) -> dict:
 @router.get("/system")
 def system_info() -> dict:
     return {
+        "version": APP_VERSION,
         "ffmpeg": audio_service.ffmpeg_exe(),
         "storage": offline_model_manager.storage_info(),
         "engines": offline_model_manager.engine_status(),
