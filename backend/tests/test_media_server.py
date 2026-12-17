@@ -1,8 +1,6 @@
 """Tests: media server range requests, path traversal, MIME, CORS."""
 from __future__ import annotations
 
-import os
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -14,12 +12,13 @@ client = TestClient(app)
 
 @pytest.fixture(scope="module")
 def sample_file(tmp_path_factory):
-    d = os.path.join("data", "media", "test_range")
-    os.makedirs(d, exist_ok=True)
-    path = os.path.join(d, "sample.bin")
+    from backend.app.config import MEDIA_DIR
+    d = MEDIA_DIR / "test_range"
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / "sample.bin"
     with open(path, "wb") as f:
         f.write(bytes(range(256)) * 4096)  # 1 MiB
-    return "test_range/sample.bin", os.path.getsize(path)
+    return "test_range/sample.bin", path.stat().st_size
 
 
 def test_full_download(sample_file):
