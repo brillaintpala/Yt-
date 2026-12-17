@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+
+# Node
+node_modules/
+frontend/dist/
+
+# App data (media, models, cache — not committed)
+data/media/
+data/models/
+data/cache/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/settings.json
+data/secrets.json
+data/tmp/
+data/downloads/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
