@@ -1,0 +1,73 @@
+# Builds the release bundle (backend + prebuilt frontend + quickstart
+# scripts) and attaches it to the GitHub release for the given tag.
+# Runs on GitHub's infrastructure — used because direct asset uploads
+# from restricted build environments may be blocked.
+name: Release assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach assets to (e.g. v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package bundle
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          VER="${TAG#v}"
+          STAGE="ytdub-studio-${VER}"
+          mkdir -p "$STAGE"
+          cp -r backend "$STAGE/backend"
+          find "$STAGE/backend" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
+          find "$STAGE/backend" -name '*.pyc' -delete
+          mkdir -p "$STAGE/frontend"
+          cp -r frontend/dist "$STAGE/frontend/dist"
+          cp -r frontend/src "$STAGE/frontend/src"
+          cp frontend/index.html frontend/package.json frontend/vite.config.ts "$STAGE/frontend/"
+          cp frontend/tsconfig*.json "$STAGE/frontend/" 2>/dev/null || true
+          mkdir -p "$STAGE/frontend/public"
+          cp -r frontend/public/. "$STAGE/frontend/public/"
+          cp start.sh start.bat README.md .gitignore "$STAGE/"
+          tar -czf "ytdub-studio-${VER}.tar.gz" "$STAGE"
+          (cd "$STAGE" && zip -qr "../ytdub-studio-${VER}.zip" .)
+          sha256sum "ytdub-studio-${VER}.tar.gz" "ytdub-studio-${VER}.zip" > SHA256SUMS
+          ls -la ytdub-studio-*.tar.gz ytdub-studio-*.zip SHA256SUMS
+
+      - name: Upload assets to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          VER="${TAG#v}"
+          gh release upload "$TAG" \
+            "ytdub-studio-${VER}.tar.gz" \
+            "ytdub-studio-${VER}.zip" \
+            SHA256SUMS \
+            --clobber
