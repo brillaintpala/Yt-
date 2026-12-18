@@ -25,3 +25,6 @@ data/downloads/
 .DS_Store
 .idea/
 .vscode/
+
+# locally built release bundles (source archives on the release carry these)
+release-assets/
