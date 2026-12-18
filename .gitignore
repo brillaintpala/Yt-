@@ -28,3 +28,8 @@ data/downloads/
 
 # locally built release bundles (source archives on the release carry these)
 release-assets/
+
+# Android client build artifacts — android/.keys holds the signing key
+# (losing it breaks upgrade compatibility; never commit it)
+android/build/
+android/.keys/

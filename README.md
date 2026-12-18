@@ -152,6 +152,24 @@ traversal/MIME, download resume + pause/cancel, offline translation, and
 the full offline pipeline (extract → transcribe → translate → TTS →
 sync → subtitles) on a generated speech video.
 
+## Android app
+
+`android/` builds **`build/ytdub-studio.apk`** — a thin WebView client that
+renders this same UI on a phone, talking to the running backend over your
+local network (default `http://10.0.2.2:8765/` for the emulator; tap
+**Server** to enter a LAN address on a physical device). The shell is real
+Android code: cleartext HTTP, no-gesture media playback, back-button
+history, load-progress bar, keep-screen-on for video, Downloads exports via
+MediaStore (storage permission only on Android 7–9), and a persistent
+server address that reopens automatically when the backend is unreachable.
+
+The Python pipeline itself stays on the host — Whisper/Piper/Argos/FFmpeg
+cannot run on Android — so the phone needs the same Wi-Fi as the computer.
+Full build docs and toolchain provenance: `android/README.md`
+(`./build.sh` → aapt2 + ecj + d8 + openssl v1 signing, verified on every
+build by digest checks, `openssl cms -verify`, `aapt2 dump badging` and
+androguard).
+
 ## Security notes
 
 - API keys never reach the frontend bundle or the repository.
