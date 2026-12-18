@@ -6,7 +6,8 @@ __pycache__/
 
 # Node
 node_modules/
-frontend/dist/
+# frontend/dist is committed so GitHub source archives ship a
+# runnable app (start.sh skips the npm build when dist/ exists)
 
 # App data (media, models, cache — not committed)
 data/media/
